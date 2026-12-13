@@ -12,9 +12,9 @@ import streamlit as st
 BASE_DIR = Path(__file__).parent
 DB_PATH = Path(os.getenv("LEXGUARD_DB", BASE_DIR / "lexguard.db"))
 
-st.set_page_config(page_title="LexGuard AI", page_icon="🛡️", layout="wide", initial_sidebar_state="expanded")
+st.set_page_config(page_title="LexGuard AI", page_icon="🛡️", layout="wide")
 
-RISK_COLORS = {"Low": "#2e7d32", "Moderate": "#b26a00", "High": "#b42318", "Critical": "#7a1f1f"}
+RISK_COLORS = {"Low": "#2e7d32", "Moderate": "#b26a00", "High": "#c7511f", "Critical": "#9b1c1c"}
 
 
 def connect() -> sqlite3.Connection:
@@ -25,239 +25,211 @@ def connect() -> sqlite3.Connection:
 
 def init_db() -> None:
     with connect() as conn:
-        conn.executescript(
-            """
-            CREATE TABLE IF NOT EXISTS vendors (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                name TEXT NOT NULL,
-                service_type TEXT NOT NULL,
-                business_owner TEXT NOT NULL,
-                data_types TEXT NOT NULL,
-                data_location TEXT NOT NULL,
-                ai_use_case TEXT NOT NULL,
-                subprocessors TEXT NOT NULL,
-                security_certification TEXT NOT NULL,
-                contract_status TEXT NOT NULL,
-                created_at TEXT NOT NULL,
-                updated_at TEXT NOT NULL
-            );
-            CREATE TABLE IF NOT EXISTS assessments (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                vendor_id INTEGER NOT NULL,
-                score INTEGER NOT NULL,
-                tier TEXT NOT NULL,
-                recommendation TEXT NOT NULL,
-                rationale TEXT NOT NULL,
-                assessed_at TEXT NOT NULL,
-                FOREIGN KEY(vendor_id) REFERENCES vendors(id)
-            );
-            CREATE TABLE IF NOT EXISTS reviews (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                vendor_id INTEGER NOT NULL,
-                reviewer TEXT NOT NULL,
-                decision TEXT NOT NULL,
-                notes TEXT NOT NULL,
-                reviewed_at TEXT NOT NULL,
-                FOREIGN KEY(vendor_id) REFERENCES vendors(id)
-            );
-            """
-        )
+        existing = {row[1] for row in conn.execute("PRAGMA table_info(vendors)").fetchall()}
+        if existing and "requesting_department" not in existing:
+            # The prototype schema changed materially; local demo data can be recreated from the intake form.
+            conn.executescript("DROP TABLE IF EXISTS audit_log; DROP TABLE IF EXISTS reviews; DROP TABLE IF EXISTS contract_actions; DROP TABLE IF EXISTS risk_findings; DROP TABLE IF EXISTS assessments; DROP TABLE IF EXISTS vendors;")
+        conn.executescript("""
+        CREATE TABLE IF NOT EXISTS vendors (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, requesting_department TEXT NOT NULL,
+            business_owner TEXT NOT NULL, intended_use TEXT NOT NULL, annual_value REAL NOT NULL,
+            created_at TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS assessments (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, vendor_id INTEGER NOT NULL, status TEXT NOT NULL,
+            score INTEGER NOT NULL, classification TEXT NOT NULL, assessed_at TEXT NOT NULL,
+            FOREIGN KEY(vendor_id) REFERENCES vendors(id)
+        );
+        CREATE TABLE IF NOT EXISTS risk_findings (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, assessment_id INTEGER NOT NULL, risk TEXT NOT NULL,
+            implication TEXT NOT NULL, recommendation TEXT NOT NULL, points INTEGER NOT NULL,
+            FOREIGN KEY(assessment_id) REFERENCES assessments(id)
+        );
+        CREATE TABLE IF NOT EXISTS contract_actions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, assessment_id INTEGER NOT NULL, action TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'Open', FOREIGN KEY(assessment_id) REFERENCES assessments(id)
+        );
+        CREATE TABLE IF NOT EXISTS reviews (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, assessment_id INTEGER NOT NULL, reviewer TEXT NOT NULL,
+            decision TEXT NOT NULL, notes TEXT NOT NULL, conditions TEXT NOT NULL, reviewed_at TEXT NOT NULL,
+            FOREIGN KEY(assessment_id) REFERENCES assessments(id)
+        );
+        CREATE TABLE IF NOT EXISTS audit_log (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, assessment_id INTEGER NOT NULL, event TEXT NOT NULL,
+            actor TEXT NOT NULL, created_at TEXT NOT NULL, FOREIGN KEY(assessment_id) REFERENCES assessments(id)
+        );
+        """)
 
 
-def risk_assessment(data: dict[str, str]) -> dict[str, Any]:
-    score = 0
-    flags: list[str] = []
-
-    if "Personal data" in data["data_types"] or "Confidential client data" in data["data_types"]:
-        score += 25
-        flags.append("Sensitive or regulated information is processed.")
-    if "Client matter data" in data["data_types"]:
-        score += 20
-        flags.append("Client matter data increases confidentiality exposure.")
-    if data["data_location"] in {"Outside the United States", "Unknown"}:
-        score += 15
-        flags.append("Data residency is outside the preferred review boundary or unknown.")
-    if data["ai_use_case"] in {"Generative AI", "Automated decision support"}:
-        score += 20
-        flags.append("AI processing requires use restrictions, transparency, and human oversight.")
-    if data["subprocessors"] == "Yes — not fully disclosed":
-        score += 15
-        flags.append("Incomplete subprocessor disclosure limits supply-chain visibility.")
-    if data["security_certification"] == "None provided":
-        score += 15
-        flags.append("No independent security assurance was provided.")
-    elif data["security_certification"] == "In progress":
-        score += 7
-        flags.append("Security assurance is not yet complete.")
-    if data["contract_status"] == "No agreement":
-        score += 20
-        flags.append("No contract is in place to establish confidentiality and security obligations.")
-    elif data["contract_status"] == "Under negotiation":
-        score += 10
-        flags.append("Contractual protections are not finalized.")
-
-    if score >= 80:
-        tier, recommendation = "Critical", "Escalate to Legal, Privacy, and Information Security before onboarding."
-    elif score >= 55:
-        tier, recommendation = "High", "Require enhanced diligence and documented legal/security approval."
-    elif score >= 30:
-        tier, recommendation = "Moderate", "Proceed only with standard diligence, contractual controls, and owner review."
+def score_assessment(data: dict[str, Any]) -> dict[str, Any]:
+    rules = [
+        (data["confidential_client_data"], 15, "Confidential client data", "Confidential information could be exposed.", "Restrict permitted data and require confidentiality protections."),
+        (data["personal_information"], 10, "Personal information", "Privacy obligations may apply to the processing.", "Confirm privacy roles, controls, and applicable data protection terms."),
+        (data["ai_training"], 20, "Customer data used for AI training", "Confidential information could be reused to train a model.", "Request an explicit prohibition on training with customer data."),
+        (data["subprocessors"], 10, "Third-party subprocessors", "Additional parties may access sensitive information.", "Request subprocessor disclosure and flow-down safeguards."),
+        (data["data_residency"] == "Unknown", 15, "Unknown data residency", "Storage and transfer obligations cannot be evaluated.", "Confirm processing and storage locations."),
+        (data["soc2"] == "No", 10, "Missing security assurance", "Security controls have not been independently verified.", "Request security documentation or equivalent assurance."),
+        (data["dpa"] == "No", 15, "Missing Data Processing Agreement", "Data processing responsibilities may be insufficiently documented.", "Determine whether a DPA is required and negotiate it."),
+        (data["deletion_rights"] == "Unknown", 5, "Unknown deletion rights", "Information may remain after termination.", "Negotiate retention and deletion provisions."),
+    ]
+    findings = [{"risk": name, "implication": implication, "recommendation": recommendation, "points": points} for condition, points, name, implication, recommendation in rules if condition]
+    score = min(sum(item["points"] for item in findings), 100)
+    if score <= 25:
+        classification, action = "Low", "Standard review"
+    elif score <= 50:
+        classification, action = "Moderate", "Additional documentation"
+    elif score <= 75:
+        classification, action = "High", "Specialized legal or security review"
     else:
-        tier, recommendation = "Low", "Eligible for streamlined review with standard procurement controls."
+        classification, action = "Critical", "Escalated review before proceeding"
+    return {"score": score, "classification": classification, "action": action, "findings": findings}
 
-    return {"score": min(score, 100), "tier": tier, "recommendation": recommendation, "flags": flags}
 
-
-def save_vendor(data: dict[str, str]) -> int:
+def save_assessment(vendor: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+    result = score_assessment(vendor)
     now = datetime.utcnow().isoformat(timespec="seconds") + "Z"
     with connect() as conn:
-        cur = conn.execute(
-            """INSERT INTO vendors (name, service_type, business_owner, data_types, data_location,
-               ai_use_case, subprocessors, security_certification, contract_status, created_at, updated_at)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-            (data["name"], data["service_type"], data["business_owner"], data["data_types"], data["data_location"],
-             data["ai_use_case"], data["subprocessors"], data["security_certification"], data["contract_status"], now, now),
-        )
+        cur = conn.execute("INSERT INTO vendors (name, requesting_department, business_owner, intended_use, annual_value, created_at) VALUES (?, ?, ?, ?, ?, ?)", (vendor["name"], vendor["requesting_department"], vendor["business_owner"], vendor["intended_use"], vendor["annual_value"], now))
         vendor_id = int(cur.lastrowid)
-        assessment = risk_assessment(data)
-        conn.execute(
-            "INSERT INTO assessments (vendor_id, score, tier, recommendation, rationale, assessed_at) VALUES (?, ?, ?, ?, ?, ?)",
-            (vendor_id, assessment["score"], assessment["tier"], assessment["recommendation"], " ".join(assessment["flags"]), now),
-        )
+        cur = conn.execute("INSERT INTO assessments (vendor_id, status, score, classification, assessed_at) VALUES (?, ?, ?, ?, ?)", (vendor_id, "Awaiting Human Review", result["score"], result["classification"], now))
+        assessment_id = int(cur.lastrowid)
+        for finding in result["findings"]:
+            conn.execute("INSERT INTO risk_findings (assessment_id, risk, implication, recommendation, points) VALUES (?, ?, ?, ?, ?)", (assessment_id, finding["risk"], finding["implication"], finding["recommendation"], finding["points"]))
+            conn.execute("INSERT INTO contract_actions (assessment_id, action) VALUES (?, ?)", (assessment_id, finding["recommendation"]))
+        conn.execute("INSERT INTO audit_log (assessment_id, event, actor, created_at) VALUES (?, ?, ?, ?)", (assessment_id, "Assessment created", "System", now))
         conn.commit()
-    return vendor_id
+    return assessment_id, result
 
 
-def get_vendors() -> pd.DataFrame:
+def get_portfolio() -> pd.DataFrame:
     with connect() as conn:
-        return pd.read_sql_query(
-            """SELECT v.id, v.name, v.service_type, v.business_owner, a.score, a.tier,
-                      a.recommendation, v.contract_status, a.assessed_at
-               FROM vendors v JOIN assessments a ON a.vendor_id = v.id
-               ORDER BY v.id DESC""", conn
-        )
+        return pd.read_sql_query("""SELECT a.id AS assessment_id, v.name, v.requesting_department, v.business_owner,
+            v.intended_use, v.annual_value, a.status, a.score, a.classification, a.assessed_at
+            FROM assessments a JOIN vendors v ON v.id = a.vendor_id ORDER BY a.id DESC""", conn)
 
 
-def get_vendor(vendor_id: int) -> sqlite3.Row | None:
+def get_assessment(assessment_id: int) -> sqlite3.Row | None:
     with connect() as conn:
-        return conn.execute(
-            """SELECT v.*, a.score, a.tier, a.recommendation, a.rationale, a.assessed_at
-               FROM vendors v JOIN assessments a ON a.vendor_id = v.id WHERE v.id = ?""", (vendor_id,)
-        ).fetchone()
+        return conn.execute("""SELECT a.*, v.name, v.requesting_department, v.business_owner,
+            v.intended_use, v.annual_value FROM assessments a JOIN vendors v ON v.id=a.vendor_id WHERE a.id=?""", (assessment_id,)).fetchone()
 
 
-def save_review(vendor_id: int, reviewer: str, decision: str, notes: str) -> None:
+def get_findings(assessment_id: int) -> list[sqlite3.Row]:
     with connect() as conn:
-        conn.execute(
-            "INSERT INTO reviews (vendor_id, reviewer, decision, notes, reviewed_at) VALUES (?, ?, ?, ?, ?)",
-            (vendor_id, reviewer, decision, notes, datetime.utcnow().isoformat(timespec="seconds") + "Z"),
-        )
+        return conn.execute("SELECT * FROM risk_findings WHERE assessment_id=? ORDER BY id", (assessment_id,)).fetchall()
+
+
+def record_review(assessment_id: int, reviewer: str, decision: str, notes: str, conditions: str) -> None:
+    now = datetime.utcnow().isoformat(timespec="seconds") + "Z"
+    status = "Approved" if decision == "Approved" else decision
+    with connect() as conn:
+        conn.execute("INSERT INTO reviews (assessment_id, reviewer, decision, notes, conditions, reviewed_at) VALUES (?, ?, ?, ?, ?, ?)", (assessment_id, reviewer, decision, notes, conditions, now))
+        conn.execute("UPDATE assessments SET status=? WHERE id=?", (status, assessment_id))
+        conn.execute("INSERT INTO audit_log (assessment_id, event, actor, created_at) VALUES (?, ?, ?, ?)", (assessment_id, f"Review recorded: {decision}", reviewer, now))
         conn.commit()
 
 
-def badge(tier: str) -> str:
-    return f'<span style="background:{RISK_COLORS.get(tier, "#555")};color:white;padding:4px 10px;border-radius:999px;font-weight:700;font-size:.85rem">{tier}</span>'
+def badge(classification: str) -> str:
+    return f'<span style="background:{RISK_COLORS.get(classification, "#555")};color:white;padding:4px 10px;border-radius:999px;font-weight:700">{classification}</span>'
 
 
 init_db()
-
-st.markdown(
-    """<style>
-    .block-container {padding-top: 2rem; max-width: 1400px;}
-    .hero {background: linear-gradient(135deg,#102a43,#176b87); color:white; padding:2rem 2.25rem; border-radius:18px; margin-bottom:1.5rem;}
-    .hero h1 {margin:0 0 .35rem 0; font-size:2.5rem;}
-    .hero p {margin:0; opacity:.88; font-size:1.05rem;}
-    .metric-card {background:#f7f9fb;border:1px solid #d9e2ec;border-radius:12px;padding:1rem;}
-    </style>""", unsafe_allow_html=True
-)
-
+st.markdown("""<style>.block-container{padding-top:2rem;max-width:1450px}.hero{background:linear-gradient(135deg,#102a43,#176b87);color:white;padding:2rem 2.25rem;border-radius:18px;margin-bottom:1.5rem}.hero h1{margin:0 0 .35rem;font-size:2.5rem}.hero p{margin:0;opacity:.88;font-size:1.05rem}</style>""", unsafe_allow_html=True)
 st.markdown('<div class="hero"><h1>🛡️ LexGuard AI</h1><p>Enterprise AI vendor governance and risk assessment workspace</p></div>', unsafe_allow_html=True)
 
 with st.sidebar:
     st.header("Workspace")
-    page = st.radio("Navigate", ["Overview", "New assessment", "Review queue"], label_visibility="collapsed")
+    page = st.radio("Navigate", ["Overview", "New Vendor Assessment", "Vendor Directory", "Risk Assessments", "Review Queue", "Contract Action Items", "Audit History"], label_visibility="collapsed")
     st.divider()
-    st.caption("Prototype scope")
-    st.caption("Explainable rule-based scoring • SQLite audit trail • Human approval required")
+    st.caption("Rule-based MVP")
+    st.caption("Scores support decisions; authorized humans remain accountable.")
 
-vendors = get_vendors()
+portfolio = get_portfolio()
 
 if page == "Overview":
-    st.subheader("Portfolio overview")
-    total = len(vendors)
-    high = int(vendors["tier"].isin(["High", "Critical"]).sum()) if total else 0
-    pending = int(vendors["contract_status"].isin(["No agreement", "Under negotiation"]).sum()) if total else 0
-    avg = round(float(vendors["score"].mean()), 1) if total else 0
-    c1, c2, c3, c4 = st.columns(4)
-    for col, label, value, help_text in [(c1, "Vendors assessed", total, "All vendor records in the local database"), (c2, "Elevated risk", high, "High or Critical assessments"), (c3, "Contract action needed", pending, "No agreement or under negotiation"), (c4, "Average score", avg, "Weighted rule score from 0–100")]:
-        with col:
-            st.metric(label, value, help=help_text)
-    st.markdown("### Recent assessments")
-    if vendors.empty:
-        st.info("No assessments yet. Start with New assessment to evaluate your first AI vendor.")
-    else:
-        display = vendors.copy()
-        display["risk"] = display["tier"].map(lambda x: f"{x} ({display.loc[display['tier']==x, 'score'].iloc[0] if False else ''})")
-        st.dataframe(display[["id", "name", "service_type", "business_owner", "score", "tier", "contract_status", "assessed_at"]], use_container_width=True, hide_index=True)
-        st.markdown("### Risk distribution")
-        chart = vendors["tier"].value_counts().reindex(["Low", "Moderate", "High", "Critical"], fill_value=0)
-        st.bar_chart(chart)
+    st.subheader("Enterprise dashboard")
+    total = len(portfolio)
+    approved = int((portfolio["status"] == "Approved").sum()) if total else 0
+    pending = int(portfolio["status"].isin(["Awaiting Human Review", "Request additional information", "Escalated"]).sum()) if total else 0
+    high = int((portfolio["classification"] == "High").sum()) if total else 0
+    critical = int((portfolio["classification"] == "Critical").sum()) if total else 0
+    average = round(float(portfolio["score"].mean()), 1) if total else 0
+    cols = st.columns(6)
+    for col, label, value in zip(cols, ["Total vendors assessed", "Approved vendors", "Pending review", "High-risk vendors", "Critical-risk vendors", "Average risk score"], [total, approved, pending, high, critical, f"{average}/100"]):
+        col.metric(label, value)
+    st.markdown("### Portfolio records")
+    st.dataframe(portfolio, use_container_width=True, hide_index=True) if total else st.info("No vendors assessed yet. Start with New Vendor Assessment.")
 
-elif page == "New assessment":
-    st.subheader("Vendor intake and assessment")
-    st.caption("Complete the intake fields. LexGuard calculates a transparent preliminary score; it does not replace legal, privacy, or security review.")
-    with st.form("vendor_form"):
-        left, right = st.columns(2)
-        with left:
-            name = st.text_input("Vendor name *", placeholder="Example: Acme AI, Inc.")
-            service_type = st.selectbox("Service category *", ["Generative AI platform", "Document automation", "Legal research", "Cloud infrastructure", "Analytics", "Other"])
-            business_owner = st.text_input("Business owner *", placeholder="Name or department")
-            data_types = st.multiselect("Information processed *", ["Public information", "Internal business data", "Personal data", "Confidential client data", "Client matter data"], default=["Public information"])
-            data_location = st.selectbox("Primary data location *", ["United States", "European Union", "Outside the United States", "Unknown"])
-        with right:
-            ai_use_case = st.selectbox("AI functionality *", ["No AI functionality", "Generative AI", "Automated decision support", "Classification or extraction"])
-            subprocessors = st.selectbox("Subprocessor disclosure *", ["Yes — fully disclosed", "Yes — not fully disclosed", "No", "Unknown"])
-            security_certification = st.selectbox("Security assurance *", ["SOC 2 Type II", "ISO 27001", "SOC 2 Type I", "In progress", "None provided", "Unknown"])
-            contract_status = st.selectbox("Contract status *", ["Executed agreement", "Under negotiation", "No agreement"])
-            submitted = st.form_submit_button("Run assessment", type="primary", use_container_width=True)
+elif page == "New Vendor Assessment":
+    st.subheader("Vendor intake questionnaire")
+    st.caption("This proposed scoring model is for demonstration. Enterprise stakeholders would validate weights before production use.")
+    with st.form("intake"):
+        c1, c2 = st.columns(2)
+        with c1:
+            name = st.text_input("Vendor name *", "AI Document Solutions")
+            department = st.text_input("Requesting department *", "Corporate Legal")
+            owner = st.text_input("Business owner *", "Director of Legal Operations")
+            intended_use = st.text_input("Intended use *", "Contract analysis")
+            annual_value = st.number_input("Estimated annual contract value ($)", min_value=0.0, value=120000.0, step=5000.0)
+            confidential = st.checkbox("Processes confidential client data?", value=True)
+            personal = st.checkbox("Processes personal information?", value=True)
+            training = st.checkbox("Uses customer data for AI training?", value=True)
+        with c2:
+            subprocessors = st.checkbox("Allows third-party subprocessors?", value=True)
+            residency = st.selectbox("Data storage location", ["United States", "European Union", "Outside the United States", "Unknown"], index=3)
+            soc2 = st.selectbox("SOC 2 assurance available?", ["Yes", "No"], index=1)
+            dpa = st.selectbox("Data Processing Agreement available?", ["Yes", "No"], index=1)
+            confidentiality_terms = st.selectbox("Contractual confidentiality protections?", ["Yes", "No", "Unknown"])
+            deletion = st.selectbox("Data deletion rights?", ["Yes", "No", "Unknown"], index=2)
+            submitted = st.form_submit_button("Submit questionnaire", type="primary", use_container_width=True)
     if submitted:
-        if not name.strip() or not business_owner.strip() or not data_types:
-            st.error("Vendor name, business owner, and at least one information type are required.")
+        if not name.strip() or not department.strip() or not owner.strip() or not intended_use.strip():
+            st.error("Complete all required fields.")
         else:
-            data = {"name": name.strip(), "service_type": service_type, "business_owner": business_owner.strip(), "data_types": ", ".join(data_types), "data_location": data_location, "ai_use_case": ai_use_case, "subprocessors": subprocessors, "security_certification": security_certification, "contract_status": contract_status}
-            assessment = risk_assessment(data)
-            vendor_id = save_vendor(data)
-            st.success(f"Assessment #{vendor_id} saved to the audit trail.")
-            st.markdown(f"### Preliminary result: {badge(assessment['tier'])} &nbsp; {assessment['score']}/100", unsafe_allow_html=True)
-            st.write(assessment["recommendation"])
-            if assessment["flags"]:
-                st.markdown("**Explainable risk flags**")
-                for flag in assessment["flags"]:
-                    st.markdown(f"- {flag}")
+            data = {"name": name.strip(), "requesting_department": department.strip(), "business_owner": owner.strip(), "intended_use": intended_use.strip(), "annual_value": annual_value, "confidential_client_data": confidential, "personal_information": personal, "ai_training": training, "subprocessors": subprocessors, "data_residency": residency, "soc2": soc2, "dpa": dpa, "confidentiality_terms": confidentiality_terms, "deletion_rights": deletion}
+            assessment_id, result = save_assessment(data)
+            st.success(f"Assessment #LG-2026-{assessment_id:03d} created and routed for human review.")
+            st.markdown(f"### {badge(result['classification'])} — {result['score']}/100", unsafe_allow_html=True)
+            st.write(result["action"])
+            if result["findings"]:
+                st.markdown("#### Explainable risk findings")
+                st.dataframe(pd.DataFrame(result["findings"]), use_container_width=True, hide_index=True)
 
-else:
-    st.subheader("Review queue")
-    st.caption("A human reviewer must record the disposition for each vendor. The automated score is advisory only.")
-    if vendors.empty:
-        st.info("The review queue is empty. Create an assessment first.")
-    else:
-        selected = st.selectbox("Select vendor", vendors["id"].tolist(), format_func=lambda x: f"#{x} — {vendors.loc[vendors['id']==x, 'name'].iloc[0]}")
-        vendor = get_vendor(int(selected))
-        if vendor:
-            c1, c2, c3 = st.columns(3)
-            c1.metric("Risk score", f"{vendor['score']}/100")
-            c2.markdown(f"**Risk tier**<br>{badge(vendor['tier'])}", unsafe_allow_html=True)
-            c3.metric("Contract", vendor["contract_status"])
-            st.markdown("#### Assessment rationale")
-            st.write(vendor["rationale"] or "No flags recorded.")
-            st.info(vendor["recommendation"])
-            with st.form("review_form"):
-                reviewer = st.text_input("Reviewer name")
-                decision = st.selectbox("Decision", ["Pending", "Approve with conditions", "Escalate for enhanced diligence", "Reject / do not onboard"])
-                notes = st.text_area("Review notes", placeholder="Document conditions, owners, deadlines, or escalation rationale.")
-                if st.form_submit_button("Record review", type="primary"):
-                    if not reviewer.strip() or not notes.strip():
-                        st.error("Reviewer name and notes are required for an auditable decision.")
+elif page in {"Vendor Directory", "Risk Assessments", "Review Queue", "Contract Action Items", "Audit History"}:
+    st.subheader(page)
+    if portfolio.empty:
+        st.info("No assessment records exist yet. Create one from New Vendor Assessment.")
+    elif page == "Vendor Directory":
+        st.dataframe(portfolio[["name", "requesting_department", "business_owner", "intended_use", "annual_value"]], use_container_width=True, hide_index=True)
+    elif page == "Risk Assessments":
+        st.dataframe(portfolio[["assessment_id", "name", "score", "classification", "status", "assessed_at"]], use_container_width=True, hide_index=True)
+        selected = st.selectbox("Assessment", portfolio["assessment_id"].tolist(), format_func=lambda x: f"#LG-2026-{x:03d} — {portfolio.loc[portfolio.assessment_id==x, 'name'].iloc[0]}")
+        findings = get_findings(int(selected))
+        if findings:
+            st.dataframe(pd.DataFrame([dict(x) for x in findings]), use_container_width=True, hide_index=True)
+    elif page == "Review Queue":
+        queue = portfolio[portfolio.status != "Approved"]
+        st.dataframe(queue, use_container_width=True, hide_index=True) if not queue.empty else st.success("No unapproved assessments are waiting for review.")
+        if not queue.empty:
+            selected = st.selectbox("Assessment to review", queue["assessment_id"].tolist(), format_func=lambda x: f"#LG-2026-{x:03d} — {queue.loc[queue.assessment_id==x, 'name'].iloc[0]}")
+            record = get_assessment(int(selected))
+            st.info(f"Risk score: {record['score']}/100 — {record['classification']}. Status: {record['status']}.")
+            with st.form("review"):
+                reviewer = st.text_input("Authorized reviewer")
+                decision = st.selectbox("Decision", ["Approved", "Conditionally approved", "Request additional information", "Escalated", "Rejected"])
+                conditions = st.text_area("Outstanding conditions", placeholder="For example: prohibit customer-data training; execute DPA; provide security documentation.")
+                notes = st.text_area("Review notes")
+                if st.form_submit_button("Record decision", type="primary"):
+                    if reviewer.strip() and notes.strip():
+                        record_review(int(selected), reviewer.strip(), decision, notes.strip(), conditions.strip())
+                        st.success("Decision recorded in the audit trail.")
                     else:
-                        save_review(int(selected), reviewer.strip(), decision, notes.strip())
-                        st.success("Review decision recorded.")
+                        st.error("Reviewer and notes are required.")
+    elif page == "Contract Action Items":
+        with connect() as conn:
+            actions = pd.read_sql_query("""SELECT c.id, a.id AS assessment_id, v.name, c.action, c.status FROM contract_actions c JOIN assessments a ON a.id=c.assessment_id JOIN vendors v ON v.id=a.vendor_id ORDER BY c.id DESC""", conn)
+        st.dataframe(actions, use_container_width=True, hide_index=True) if not actions.empty else st.info("No contract action items yet.")
+    else:
+        with connect() as conn:
+            audit = pd.read_sql_query("SELECT id, assessment_id, event, actor, created_at FROM audit_log ORDER BY id DESC", conn)
+        st.dataframe(audit, use_container_width=True, hide_index=True) if not audit.empty else st.info("No audit activity yet.")

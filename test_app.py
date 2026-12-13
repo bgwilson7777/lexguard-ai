@@ -1,44 +1,47 @@
-from app import risk_assessment
+from app import score_assessment
 
 
 def base(**overrides):
     data = {
-        "name": "Test Vendor",
-        "service_type": "Legal research",
-        "business_owner": "Legal Ops",
-        "data_types": "Public information",
-        "data_location": "United States",
-        "ai_use_case": "No AI functionality",
-        "subprocessors": "Yes — fully disclosed",
-        "security_certification": "SOC 2 Type II",
-        "contract_status": "Executed agreement",
+        "confidential_client_data": False,
+        "personal_information": False,
+        "ai_training": False,
+        "subprocessors": False,
+        "data_residency": "United States",
+        "soc2": "Yes",
+        "dpa": "Yes",
+        "deletion_rights": "Yes",
     }
     data.update(overrides)
     return data
 
 
-def test_low_risk_vendor():
-    result = risk_assessment(base())
+def test_low_score_gets_standard_review():
+    result = score_assessment(base())
     assert result["score"] == 0
-    assert result["tier"] == "Low"
+    assert result["classification"] == "Low"
+    assert result["action"] == "Standard review"
+    assert result["findings"] == []
 
 
-def test_sensitive_ai_vendor_without_contract_is_high_or_critical():
-    result = risk_assessment(base(
-        data_types="Personal data, Confidential client data, Client matter data",
-        data_location="Unknown",
-        ai_use_case="Generative AI",
-        subprocessors="Yes — not fully disclosed",
-        security_certification="None provided",
-        contract_status="No agreement",
+def test_brief_example_scores_100_and_explains_each_finding():
+    result = score_assessment(base(
+        confidential_client_data=True,
+        personal_information=True,
+        ai_training=True,
+        subprocessors=True,
+        data_residency="Unknown",
+        soc2="No",
+        dpa="No",
+        deletion_rights="Unknown",
     ))
     assert result["score"] == 100
-    assert result["tier"] == "Critical"
-    assert len(result["flags"]) >= 5
+    assert result["classification"] == "Critical"
+    assert len(result["findings"]) == 8
+    assert any(x["risk"] == "Missing Data Processing Agreement" for x in result["findings"])
 
 
-def test_under_negotiation_adds_contract_risk():
-    result = risk_assessment(base(contract_status="Under negotiation"))
-    assert result["score"] == 10
-    assert result["tier"] == "Low"
-    assert "Contractual protections are not finalized." in result["flags"]
+def test_thresholds_match_proposed_model():
+    assert score_assessment(base(confidential_client_data=True, personal_information=True, deletion_rights="Unknown"))["classification"] == "Moderate"
+    assert score_assessment(base(confidential_client_data=True, personal_information=True, ai_training=True, subprocessors=True))["classification"] == "High"
+    assert score_assessment(base(confidential_client_data=True, personal_information=True, ai_training=True, subprocessors=True, data_residency="Unknown", soc2="No", dpa="No"))["classification"] == "Critical"
