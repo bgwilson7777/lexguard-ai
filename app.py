@@ -158,7 +158,10 @@ if page == "Overview":
     for col, label, value in zip(cols, ["Total vendors assessed", "Approved vendors", "Pending review", "High-risk vendors", "Critical-risk vendors", "Average risk score"], [total, approved, pending, high, critical, f"{average}/100"]):
         col.metric(label, value)
     st.markdown("### Portfolio records")
-    st.dataframe(portfolio, use_container_width=True, hide_index=True) if total else st.info("No vendors assessed yet. Start with New Vendor Assessment.")
+    if total:
+        st.dataframe(portfolio, use_container_width=True, hide_index=True)
+    else:
+        st.info("No vendors assessed yet. Start with New Vendor Assessment.")
 
 elif page == "New Vendor Assessment":
     st.subheader("Vendor intake questionnaire")
@@ -209,7 +212,10 @@ elif page in {"Vendor Directory", "Risk Assessments", "Review Queue", "Contract 
             st.dataframe(pd.DataFrame([dict(x) for x in findings]), use_container_width=True, hide_index=True)
     elif page == "Review Queue":
         queue = portfolio[portfolio.status != "Approved"]
-        st.dataframe(queue, use_container_width=True, hide_index=True) if not queue.empty else st.success("No unapproved assessments are waiting for review.")
+        if not queue.empty:
+            st.dataframe(queue, use_container_width=True, hide_index=True)
+        else:
+            st.success("No unapproved assessments are waiting for review.")
         if not queue.empty:
             selected = st.selectbox("Assessment to review", queue["assessment_id"].tolist(), format_func=lambda x: f"#LG-2026-{x:03d} — {queue.loc[queue.assessment_id==x, 'name'].iloc[0]}")
             record = get_assessment(int(selected))
@@ -228,8 +234,14 @@ elif page in {"Vendor Directory", "Risk Assessments", "Review Queue", "Contract 
     elif page == "Contract Action Items":
         with connect() as conn:
             actions = pd.read_sql_query("""SELECT c.id, a.id AS assessment_id, v.name, c.action, c.status FROM contract_actions c JOIN assessments a ON a.id=c.assessment_id JOIN vendors v ON v.id=a.vendor_id ORDER BY c.id DESC""", conn)
-        st.dataframe(actions, use_container_width=True, hide_index=True) if not actions.empty else st.info("No contract action items yet.")
+        if not actions.empty:
+            st.dataframe(actions, use_container_width=True, hide_index=True)
+        else:
+            st.info("No contract action items yet.")
     else:
         with connect() as conn:
             audit = pd.read_sql_query("SELECT id, assessment_id, event, actor, created_at FROM audit_log ORDER BY id DESC", conn)
-        st.dataframe(audit, use_container_width=True, hide_index=True) if not audit.empty else st.info("No audit activity yet.")
+        if not audit.empty:
+            st.dataframe(audit, use_container_width=True, hide_index=True)
+        else:
+            st.info("No audit activity yet.")
