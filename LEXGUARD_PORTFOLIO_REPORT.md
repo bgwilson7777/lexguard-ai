@@ -1,25 +1,66 @@
 # LexGuard AI portfolio report
 
-## Executive summary
+## Project thesis
 
-LexGuard AI is a rule-based prototype for evaluating AI vendors before an organization enters into a contractual relationship. It helps corporate legal teams organize vendor intake, identify confidentiality and privacy concerns, surface security and contracting gaps, recommend follow-up actions, and route the matter to a human reviewer.
+LexGuard AI is a problem-analysis and workflow-design project focused on AI vendor governance. I examined how organizations can evaluate vendors that may process confidential or personal data without creating an inconsistent, email-driven review process.
 
-The project demonstrates more than application development. It shows how to identify a business problem, analyze stakeholder needs, translate legal and operational concerns into system requirements, design a relational data model, create explainable decision rules, and preserve human accountability.
+The Streamlit application is a prototype used to test and communicate one possible solution. The main portfolio value is the reasoning behind the workflow: identifying the organizational problem, analyzing stakeholders, translating concerns into requirements, and preserving human accountability.
 
-LexGuard is designed for a law firm, financial institution, or technology company considering an AI-powered vendor that may process confidential client information or personal data.
+## The organizational problem
 
-## The business problem
+Organizations increasingly adopt AI vendors for contract analysis, research, customer support, productivity, and other business functions. Those vendors may process confidential client information, personal data, customer records, or work product.
 
-AI vendors can improve productivity, but procurement and legal review can become a bottleneck when each request arrives in a different format and requires separate follow-up with Legal, Cybersecurity, IT, Procurement, Compliance, and business owners.
+The business may want the vendor's productivity benefits, but approval requires input from several groups. Legal may need contract protections. Privacy may need to understand data roles and transfers. Cybersecurity may need assurance evidence. Procurement may need ownership and commercial details. The business owner may need a timely answer.
 
-The organization needs a consistent way to answer four questions:
+When the process depends on scattered spreadsheets, emails, questionnaires, and contract reviews, the organization faces four problems:
 
-1. What information will the vendor process?
-2. What risks and missing protections should be addressed?
-3. What contractual or security actions are required?
-4. Should the organization approve, conditionally approve, escalate, request more information, or reject the vendor?
+1. Important questions may be missed.
+2. Similar vendors may be reviewed inconsistently.
+3. Approval delays may discourage responsible AI adoption.
+4. The organization may not be able to explain or reproduce its decision later.
 
-LexGuard centralizes these questions in one workflow. It supports the decision without replacing legal or security judgment.
+The central design question was:
+
+> How could an organization create a consistent, explainable, and auditable first-pass AI vendor review workflow while keeping the final decision with authorized human reviewers?
+
+## Stakeholder analysis
+
+The workflow responds to different stakeholder needs:
+
+- **Business owner:** What benefit does the vendor provide, and what information will it need?
+- **Legal:** What confidentiality, data-processing, training, deletion, and liability protections are required?
+- **Privacy:** Does the vendor process personal information, and where does processing occur?
+- **Cybersecurity:** What security assurance, controls, subprocessors, and incident information are available?
+- **Procurement:** What is the contract value, owner, status, and next action?
+- **Management:** Which vendors are high risk, delayed, or awaiting a decision?
+
+This analysis led to the following system requirements:
+
+- Structured vendor intake.
+- Consistent first-pass risk rules.
+- Explainable findings instead of a score alone.
+- Recommended contract and security actions.
+- Human review and escalation.
+- Decision notes and conditions.
+- Audit history.
+- Portfolio-level visibility.
+
+## Proposed governance workflow
+
+```text
+Business request → Structured intake → Risk analysis → Findings and implications
+→ Contract actions → Assigned human reviewers → Decision and audit history
+```
+
+The system supports the decision. It does not make an independent legal, procurement, privacy, or security decision.
+
+## Why the prototype uses deterministic rules
+
+The first version uses a transparent rule-based model rather than an LLM to generate the score. This choice was intentional.
+
+The initial assessment needs to be understandable, testable, and reproducible. A reviewer should be able to trace the result from a vendor response to a risk rule, point value, business implication, recommended action, and human decision.
+
+An AI-assisted feature could later help summarize evidence or identify missing information, but it should not silently replace the approved policy or the responsible reviewer.
 
 ## Demonstration scenario
 
@@ -41,22 +82,29 @@ Recommended intake values:
 - Contractual confidentiality protections: Unknown
 - Data deletion rights: Unknown
 
-This scenario should produce a **Critical** assessment with a score of **100/100**. It creates a clear interview narrative: the business wants the productivity benefit, but the organization cannot approve the vendor until it understands data use, residency, access, security assurance, contractual protections, and deletion obligations.
+This scenario produces a **Critical** assessment with a score of **100/100**. The significance is not the score by itself. The assessment shows how a productivity request can surface questions about data use, residency, security assurance, contractual protections, and deletion obligations before approval.
 
-## What the system identifies
+## What the prototype demonstrates
 
-The assessment should produce individual findings rather than only a score:
+The deployed Streamlit application provides evidence of the proposed workflow:
 
-- **Confidential client data:** Confidential information could be exposed. Require permitted-use and confidentiality protections.
-- **Personal information:** Privacy obligations may apply. Confirm privacy roles, controls, and data-protection terms.
-- **AI model training:** Customer information could be reused to train a model. Request an explicit prohibition on training with customer data.
-- **Third-party subprocessors:** Additional parties may access sensitive information. Request disclosure and flow-down safeguards.
-- **Unknown data residency:** Storage and transfer obligations cannot be evaluated. Confirm processing and storage locations.
-- **Missing security assurance:** Controls have not been independently verified. Request security documentation or equivalent assurance.
-- **Missing DPA:** Data-processing responsibilities may be insufficiently documented. Determine whether a DPA is required.
-- **Unknown deletion rights:** Information may remain after termination. Negotiate retention and deletion provisions.
+- **Overview:** Portfolio metrics and assessment records.
+- **New Vendor Assessment:** Structured vendor intake questionnaire.
+- **Vendor Directory:** Vendor profile and ownership information.
+- **Risk Assessments:** Scores, classifications, and explainable findings.
+- **Review Queue:** Human reviewer decisions and conditions.
+- **Contract Action Items:** Recommended protections that require follow-up.
+- **Audit History:** System and reviewer activity.
 
-These findings connect a vendor response to a business implication and a recommended next action. That connection is the main reason the prototype is explainable rather than a black-box score.
+The human-review decisions are:
+
+- Approved
+- Conditionally approved
+- Request additional information
+- Escalated
+- Rejected
+
+A conditional approval might require a prohibition on customer-data training, an executed DPA, security documentation, subprocessor disclosure, and confirmed deletion rights before deployment.
 
 ## Proposed scoring model
 
@@ -80,27 +128,20 @@ Classification thresholds:
 
 These weights are proposed demonstration rules. A production organization would validate them with Legal, Privacy, Cybersecurity, Compliance, Procurement, and Management.
 
-## Workflow and screens
+## Explainability design
 
-The deployed application should expose these sidebar views:
+The assessment should produce individual findings rather than only a score:
 
-- **Overview:** Portfolio metrics and assessment records.
-- **New Vendor Assessment:** Structured vendor intake questionnaire.
-- **Vendor Directory:** Vendor profile and ownership information.
-- **Risk Assessments:** Scores, classifications, and explainable findings.
-- **Review Queue:** Human reviewer decisions and conditions.
-- **Contract Action Items:** Recommended protections that require follow-up.
-- **Audit History:** System and reviewer activity.
+- **Confidential client data:** Confidential information could be exposed. Require permitted-use and confidentiality protections.
+- **Personal information:** Privacy obligations may apply. Confirm privacy roles, controls, and data-protection terms.
+- **AI model training:** Customer information could be reused to train a model. Request an explicit prohibition on training with customer data.
+- **Third-party subprocessors:** Additional parties may access sensitive information. Request disclosure and flow-down safeguards.
+- **Unknown data residency:** Storage and transfer obligations cannot be evaluated. Confirm processing and storage locations.
+- **Missing security assurance:** Controls have not been independently verified. Request security documentation or equivalent assurance.
+- **Missing DPA:** Data-processing responsibilities may be insufficiently documented. Determine whether a DPA is required.
+- **Unknown deletion rights:** Information may remain after termination. Negotiate retention and deletion provisions.
 
-The human-review decisions are:
-
-- Approved
-- Conditionally approved
-- Request additional information
-- Escalated
-- Rejected
-
-A conditional approval might require a prohibition on customer-data training, an executed DPA, security documentation, subprocessor disclosure, and confirmed deletion rights before deployment.
+These findings connect a vendor response to a business implication and a recommended next action. That connection makes the prototype explainable rather than a black-box score.
 
 ## Data model
 
@@ -115,45 +156,22 @@ The SQLite design separates business entities so the system can preserve relatio
 
 One vendor can have multiple assessments. Each assessment can have multiple findings, contract actions, reviews, and audit events.
 
-## Dashboard QA test plan
+## Dashboard QA and validation
 
-### Empty-state test
+The project includes tests for:
 
-Start with an empty database. Open **Overview** and confirm:
+- Low-risk scoring.
+- Critical 100-point scoring.
+- Risk thresholds.
+- Expected findings.
+- Python compilation.
+- Empty-state rendering checks after deployment.
+- Navigation across the dashboard views.
+- Human-review persistence and audit history.
 
-- All metrics display zero.
-- The normal empty-state message appears.
-- No `DeltaGenerator` or internal Streamlit documentation appears.
-- The page does not show a traceback or blank content area.
+The application was validated with the automated test suite and deployed through GitHub and Streamlit Community Cloud.
 
-### Critical-risk test
-
-Submit the AI Document Solutions example. Confirm:
-
-- The assessment receives an ID in the `LG-2026-###` format.
-- The score is 100/100.
-- The classification is Critical.
-- All expected findings appear.
-- Contract action items are created.
-- The assessment status is Awaiting Human Review.
-
-### Low-risk test
-
-Create a fictional vendor with public information only, no AI training, no subprocessors, U.S. storage, SOC 2, DPA, confidentiality protections, and confirmed deletion rights. Confirm the assessment is Low with a score of zero.
-
-### Navigation test
-
-Open every sidebar page and confirm each page renders without an exception. Test both empty and populated states for the Directory, Review Queue, Contract Action Items, and Audit History pages.
-
-### Human-review test
-
-In Review Queue, record a conditional approval with reviewer name, notes, and outstanding conditions. Confirm the assessment status changes and the decision appears in Audit History.
-
-### Persistence test
-
-Refresh or reboot the application. Confirm vendor records, findings, actions, reviews, and audit events remain available in the database.
-
-## Deployment bug and fix
+## Deployment bug as part of the analysis
 
 The deployed app originally showed Streamlit `DeltaGenerator` documentation beneath the dashboard. The cause was four bare one-line conditional expressions such as:
 
@@ -163,11 +181,11 @@ st.dataframe(portfolio) if total else st.info("No vendors assessed yet")
 
 Streamlit interpreted the expression result as page content. The fix replaced each expression with an explicit `if/else` branch. The affected areas were the Overview, Review Queue, Contract Action Items, and Audit History views.
 
-The fix was validated with the automated test suite and Python compilation. The deployment should be considered complete only after the corrected commit is pushed to GitHub and the Streamlit app is rebooted successfully.
+This debugging step is part of the portfolio story because it shows the complete process: identify the user-facing failure, trace it to the implementation pattern, correct it, test it, and verify the live deployment.
 
 ## Sample data strategy
 
-A public portfolio demo should not begin with an empty screen. The preferred design is a user-controlled **Load demo data** button that inserts three fictional vendors only when the database is empty or when the user explicitly requests the seed data.
+A public portfolio demo should not begin with an empty screen, but it also should not contain real data. The application includes a user-controlled **Load fictional demo data** button that inserts three fictional vendors only when the database is empty.
 
 Recommended examples:
 
@@ -175,28 +193,40 @@ Recommended examples:
 - **ContractOps Cloud:** Moderate, with personal information and subprocessors, but completed SOC 2 and DPA documentation.
 - **ResearchPilot:** Low, using public information with confirmed U.S. storage, assurance, contract terms, and deletion rights.
 
-The seed function should check whether records already exist before inserting anything. This prevents duplicate entries on every Streamlit rerun. All sample records must remain fictional.
+The seed function checks whether records already exist before inserting anything. This prevents duplicate entries on every Streamlit rerun.
 
-## Resume positioning
+## Limitations and next steps
 
-**LexGuard AI — Enterprise AI Vendor Governance & Risk Assessment System**  
+This MVP uses synthetic records, local SQLite, and deterministic rules. It is not a production enterprise platform, legal advice, security certification, or automated approval system.
+
+A production implementation would add:
+
+- Authenticated users and role-based permissions.
+- Evidence-document tracking.
+- Configurable policy rules and policy versioning.
+- Encrypted managed storage.
+- Immutable audit logging.
+- Notifications and reassessments.
+- Vendor monitoring and integrations.
+- Independent validation of the scoring model.
+- A threat model and security review.
+
+## Portfolio positioning
+
+**LexGuard AI — AI Vendor Governance Problem Analysis and Workflow Prototype**  
 *Python, Streamlit, SQLite, systems analysis, AI governance*
 
-Use these bullets after the corrected deployment is live:
+The strongest portfolio claims are:
 
-- Identified the compliance bottleneck created when organizations evaluate AI vendors that may process confidential client and personal data.
-- Translated Legal, Cybersecurity, Procurement, Compliance, IT, and Management concerns into a structured vendor-intake and human-review workflow.
-- Designed an explainable risk engine connecting vendor responses to risk findings, business implications, contract action items, and escalation paths.
-- Built a relational SQLite prototype supporting vendors, assessments, risk findings, contract actions, reviews, and audit history.
-- Diagnosed and corrected a Streamlit rendering defect that displayed internal `DeltaGenerator` objects instead of clean empty-state dashboard messages.
-- Validated the correction with automated tests and deployed the public prototype through GitHub and Streamlit Community Cloud.
-
-The strongest positioning is that the project demonstrates business analysis, systems analysis, legal awareness, technical development, and executive communication in one artifact.
+- Identified a governance bottleneck created when organizations evaluate AI vendors that may process confidential client and personal data.
+- Analyzed the needs of Legal, Privacy, Cybersecurity, Procurement, Compliance, IT, Management, and business owners.
+- Translated those needs into a structured intake, explainable risk analysis, contract-action workflow, human review queue, and audit trail.
+- Built a relational SQLite prototype to test and communicate the proposed process.
+- Diagnosed and corrected a Streamlit rendering defect that displayed internal `DeltaGenerator` objects instead of clean empty-state messages.
+- Validated the workflow with automated tests and deployed the public prototype through GitHub and Streamlit Community Cloud.
 
 ## Interview explanation
 
-A concise explanation is:
+> I did not start with the idea of building an app. I started with the problem of how organizations evaluate AI vendors that may process confidential or personal data. I mapped the stakeholders, identified the questions Legal, Privacy, Cybersecurity, Procurement, and the business would need answered, and designed a workflow connecting vendor intake to risk findings, contract actions, human review, and audit history. I then built a prototype to make that proposed process testable and easy to communicate.
 
-> I designed LexGuard AI to address the problem organizations face when adopting AI vendors that may process confidential client or personal data. I analyzed the concerns of Legal, Cybersecurity, Procurement, Compliance, IT, and Management, then translated them into an intake workflow, an explainable rule-based assessment, recommended contract actions, and a human review queue. I chose deterministic rules instead of an LLM for the first version because the scoring needed to be transparent, testable, and auditable.
-
-The project is a prototype, not a production enterprise platform. Its value is the decision-making process it models and the way it preserves human accountability.
+The project demonstrates business analysis, systems analysis, legal awareness, technical development, and executive communication in one artifact.
