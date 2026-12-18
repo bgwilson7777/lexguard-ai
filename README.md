@@ -1,24 +1,41 @@
 # LexGuard AI
 
-**An AI vendor governance problem analysis and workflow prototype**
+**A problem analysis of the AI governance compliance gap in HR**
 
-## The problem I identified
+## The HR problem I identified
 
-Organizations increasingly adopt AI vendors that may process confidential information, personal data, customer records, or work product. The business may want the productivity benefits, but Legal, Privacy, Cybersecurity, Procurement, IT, Compliance, and business owners need answers before the organization can approve the relationship.
+HR teams are adopting AI vendors for recruiting, candidate screening, employee support, workforce analytics, and performance-related workflows. Those vendors may process résumés, interview notes, employee records, inferred attributes, or other sensitive information.
 
-Those answers are often spread across questionnaires, emails, spreadsheets, contracts, and follow-up requests. This creates inconsistent reviews, slows adoption, and makes it difficult to explain why a vendor was approved, conditionally approved, escalated, or rejected.
+The compliance gap appears when an organization wants the efficiency benefit but cannot answer basic governance questions before approval:
 
-LexGuard AI began as a problem-analysis exercise: **How could an organization create a consistent, explainable, and auditable first-pass workflow for evaluating AI vendors while keeping the final decision with authorized human reviewers?**
+- What applicant or employee data will the vendor process?
+- Will the vendor use that data to train or improve a model?
+- Does the system recommend, rank, or make an employment-related decision?
+- What human review, notice, testing, and escalation controls are required?
+- Where is the data processed, who are the subprocessors, and when is it deleted?
+- What contractual, privacy, security, and audit protections are in place?
 
-The Streamlit application is a prototype of one possible solution to that organizational problem. The app is evidence of the analysis, not the entire project.
+These answers are often spread across HR requests, vendor questionnaires, procurement records, privacy reviews, security reviews, and contracts. The result can be inconsistent review, delayed adoption, unclear accountability, and weak documentation of why a vendor was approved or rejected.
+
+LexGuard AI began as a problem-analysis exercise: **How could an organization give HR, Legal, Privacy, Cybersecurity, Procurement, and business owners a consistent, explainable, and auditable first-pass workflow for evaluating AI vendors?**
+
+The Streamlit application is a prototype of one possible solution. It is evidence of the analysis, not the entire project.
 
 > This is a fictional demonstration prototype. Do not enter client, employer, or confidential information. The scoring weights are proposed examples, not legal or industry standards.
+
+## Why HR is the focal use case
+
+HR makes the governance gap concrete because an AI vendor can affect people directly. A recruiting or workforce tool may create privacy, fairness, transparency, employment-law, security, and accountability questions before anyone signs a contract or launches the system.
+
+The current prototype implements a generalized vendor-review workflow. Its intake and scoring fields focus on data handling, AI training, subprocessors, residency, assurance, contracting, and deletion. An HR-specific next version would add employment-decision classification, bias and validation evidence, notice requirements, human-oversight controls, and reassessment triggers.
+
+That distinction matters: this repository demonstrates the ability to identify and structure the compliance problem without claiming that the MVP is a production HR compliance system.
 
 ## Stakeholders and questions
 
 The workflow is designed around the questions different teams would need answered:
 
-- **Business owner:** What benefit does the vendor provide, and what data will it need?
+- **HR or business owner:** What workforce problem does the vendor address, and what data will it need?
 - **Legal:** What contract protections and data-processing terms are required?
 - **Privacy:** Does the vendor process personal information, and where does processing occur?
 - **Cybersecurity:** What assurance, controls, and subprocessors are involved?
@@ -115,6 +132,21 @@ This project is intended to show the ability to:
 - Use a prototype to test and communicate a proposed solution.
 
 The technical implementation supports that analysis through Python, Streamlit, SQLite, testing, and deployment.
+
+## Repository map for reviewers
+
+The repository is organized so the business case appears before the implementation details:
+
+| File | Why it matters |
+|---|---|
+| `README.md` | Problem statement, HR governance context, stakeholder analysis, proposed workflow, and demo path |
+| `LEXGUARD_PORTFOLIO_REPORT.md` | Detailed business case, requirements analysis, explainability design, QA plan, limitations, and interview framing |
+| `app.py` | Working Streamlit prototype of the proposed vendor-review workflow |
+| `test_app.py` | Automated tests for scoring rules, thresholds, and explainable findings |
+| `.github/workflows/test.yml` | Continuous integration check that runs the test suite |
+| `requirements.txt` | Reproducible Python dependencies |
+
+Recruiters can start with the problem statement, inspect the stakeholder reasoning, open the live demo, and then review the implementation as supporting evidence.
 
 ## Limitations and next steps
 
