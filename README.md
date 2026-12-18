@@ -27,6 +27,8 @@ The system supports the decision. It does not make an independent legal or procu
 - Vendor Directory, Risk Assessments, Review Queue, Contract Action Items, and Audit History views.
 - Automated tests and GitHub Actions CI.
 
+The sidebar includes **Load fictional demo data**, which adds three sample vendors only when the database is empty. The sample records are fictional and are intended for portfolio demonstrations.
+
 ## Proposed scoring model
 
 | Risk condition | Points |

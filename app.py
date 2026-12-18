@@ -101,6 +101,21 @@ def save_assessment(vendor: dict[str, Any]) -> tuple[int, dict[str, Any]]:
     return assessment_id, result
 
 
+def seed_demo_data() -> int:
+    with connect() as conn:
+        if conn.execute("SELECT COUNT(*) FROM vendors").fetchone()[0] > 0:
+            return 0
+
+    samples = [
+        {"name": "AI Document Solutions", "requesting_department": "Corporate Legal", "business_owner": "Director of Legal Operations", "intended_use": "Contract analysis and document summarization", "annual_value": 120000.0, "confidential_client_data": True, "personal_information": True, "ai_training": True, "subprocessors": True, "data_residency": "Unknown", "soc2": "No", "dpa": "No", "confidentiality_terms": "Unknown", "deletion_rights": "Unknown"},
+        {"name": "ContractOps Cloud", "requesting_department": "Procurement", "business_owner": "Procurement Operations", "intended_use": "Contract lifecycle management", "annual_value": 45000.0, "confidential_client_data": False, "personal_information": True, "ai_training": False, "subprocessors": True, "data_residency": "United States", "soc2": "Yes", "dpa": "Yes", "confidentiality_terms": "Yes", "deletion_rights": "Yes"},
+        {"name": "ResearchPilot", "requesting_department": "Knowledge Management", "business_owner": "Director of Research", "intended_use": "Public legal research", "annual_value": 18000.0, "confidential_client_data": False, "personal_information": False, "ai_training": False, "subprocessors": False, "data_residency": "United States", "soc2": "Yes", "dpa": "Yes", "confidentiality_terms": "Yes", "deletion_rights": "Yes"},
+    ]
+    for sample in samples:
+        save_assessment(sample)
+    return len(samples)
+
+
 def get_portfolio() -> pd.DataFrame:
     with connect() as conn:
         return pd.read_sql_query("""SELECT a.id AS assessment_id, v.name, v.requesting_department, v.business_owner,
@@ -140,6 +155,13 @@ st.markdown('<div class="hero"><h1>🛡️ LexGuard AI</h1><p>Enterprise AI vend
 with st.sidebar:
     st.header("Workspace")
     page = st.radio("Navigate", ["Overview", "New Vendor Assessment", "Vendor Directory", "Risk Assessments", "Review Queue", "Contract Action Items", "Audit History"], label_visibility="collapsed")
+    if st.button("Load fictional demo data", use_container_width=True):
+        loaded = seed_demo_data()
+        if loaded:
+            st.success(f"Loaded {loaded} fictional vendors.")
+            st.rerun()
+        else:
+            st.info("Demo data is already loaded or the database contains records.")
     st.divider()
     st.caption("Rule-based MVP")
     st.caption("Scores support decisions; authorized humans remain accountable.")
