@@ -1,14 +1,14 @@
 # LexGuard AI
 
-**A problem analysis of the AI governance compliance gap in HR**
+**A problem analysis of the AI governance compliance gap in legal work**
 
-## The HR problem I identified
+## The legal AI problem I identified
 
-HR teams are adopting AI vendors for recruiting, candidate screening, employee support, workforce analytics, and performance-related workflows. Those vendors may process résumés, interview notes, employee records, inferred attributes, or other sensitive information.
+Law firms and corporate legal departments are adopting AI vendors for contract analysis, legal research, document summarization, knowledge management, and workflow automation. Those vendors may process confidential client information, privileged material, personal data, work product, or other sensitive records.
 
 The compliance gap appears when an organization wants the efficiency benefit but cannot answer basic governance questions before approval:
 
-- What applicant or employee data will the vendor process?
+- What client, matter, employee, or customer data will the vendor process?
 - Will the vendor use that data to train or improve a model?
 - Does the system recommend, rank, or make an employment-related decision?
 - What human review, notice, testing, and escalation controls are required?
@@ -17,25 +17,25 @@ The compliance gap appears when an organization wants the efficiency benefit but
 
 These answers are often spread across HR requests, vendor questionnaires, procurement records, privacy reviews, security reviews, and contracts. The result can be inconsistent review, delayed adoption, unclear accountability, and weak documentation of why a vendor was approved or rejected.
 
-LexGuard AI began as a problem-analysis exercise: **How could an organization give HR, Legal, Privacy, Cybersecurity, Procurement, and business owners a consistent, explainable, and auditable first-pass workflow for evaluating AI vendors?**
+LexGuard AI began as a problem-analysis exercise: **How could a law firm or corporate legal department give Legal, Privacy, Cybersecurity, Procurement, IT, and business owners a consistent, explainable, and auditable first-pass workflow for evaluating AI vendors?**
 
 The Streamlit application is a prototype of one possible solution. It is evidence of the analysis, not the entire project.
 
 > This is a fictional demonstration prototype. Do not enter client, employer, or confidential information. The scoring weights are proposed examples, not legal or industry standards.
 
-## Why HR is the focal use case
+## Why legal AI is the focal use case
 
-HR makes the governance gap concrete because an AI vendor can affect people directly. A recruiting or workforce tool may create privacy, fairness, transparency, employment-law, security, and accountability questions before anyone signs a contract or launches the system.
+Legal AI makes the governance gap concrete because vendors may receive confidential client information, privileged material, work product, and matter-related data. A law firm must understand data use, training restrictions, subprocessors, residency, security assurance, confidentiality, deletion, and contractual accountability before approving the tool.
 
-The current prototype implements a generalized vendor-review workflow. Its intake and scoring fields focus on data handling, AI training, subprocessors, residency, assurance, contracting, and deletion. An HR-specific next version would add employment-decision classification, bias and validation evidence, notice requirements, human-oversight controls, and reassessment triggers.
+The current prototype implements a generalized legal-technology vendor-review workflow. Its intake and scoring fields focus on data handling, AI training, subprocessors, residency, assurance, contracting, and deletion. A future HR scenario could add employment-decision classification, bias and validation evidence, notice requirements, human-oversight controls, and reassessment triggers.
 
-That distinction matters: this repository demonstrates the ability to identify and structure the compliance problem without claiming that the MVP is a production HR compliance system.
+That distinction matters: this repository demonstrates the ability to identify and structure a legal AI governance problem without claiming that the MVP is a production compliance system.
 
 ## Stakeholders and questions
 
 The workflow is designed around the questions different teams would need answered:
 
-- **HR or business owner:** What workforce problem does the vendor address, and what data will it need?
+- **Legal or business owner:** What legal-work problem does the vendor address, and what data will it need?
 - **Legal:** What contract protections and data-processing terms are required?
 - **Privacy:** Does the vendor process personal information, and where does processing occur?
 - **Cybersecurity:** What assurance, controls, and subprocessors are involved?
@@ -66,10 +66,13 @@ The working Streamlit prototype demonstrates the proposed workflow through:
 - Structured intake covering data categories, AI training, subprocessors, residency, SOC 2, DPA, confidentiality terms, and deletion rights.
 - An explainable 0–100 rule-based assessment using eight visible risk conditions.
 - Risk findings that connect each vendor response to a business implication and recommended action.
-- Contract action items generated from the findings.
-- Human review decisions: Approved, Conditionally approved, Request additional information, Escalated, and Rejected.
-- Reviewer notes, outstanding conditions, timestamps, and audit history.
-- Vendor Directory, Risk Assessments, Review Queue, Contract Action Items, and Audit History views.
+- Contract remediation items generated from the findings.
+- Human review decisions: Approved, Conditionally approved, Request additional information, Escalated, Rejected, and Reassessment required.
+- Evidence records with verification status, reviewer notes, and expiration dates.
+- Contract remediation records with owners, priorities, due dates, lifecycle status, and mandatory-before-approval controls.
+- Approval blocking when mandatory remediation or unresolved evidence remains.
+- Simulated vendor monitoring that flags an assessment for reassessment after a material change.
+- Vendor Directory, Risk Assessments, Evidence & Documentation, Contract Remediation, Review Queue, Vendor Monitoring, Audit History, and Assessment Methodology views.
 - Automated tests and GitHub Actions CI.
 
 The sidebar includes **Load fictional demo data**, which adds three fictional vendors only when the local database is empty. This makes the workflow easy to demonstrate without using real information.
@@ -117,8 +120,11 @@ The SQLite design separates business entities so the system can preserve relatio
 - `assessments` stores score, classification, and workflow status.
 - `risk_findings` stores individual explainable findings.
 - `contract_actions` tracks recommended protections.
+- `evidence` stores evidence metadata and verification status.
+- `remediation` stores assigned contractual or control actions and approval gates.
+- `vendor_changes` stores simulated lifecycle changes that trigger reassessment.
 - `reviews` stores human decisions, conditions, notes, and reviewers.
-- `audit_log` records significant system activity.
+- `audit_log` records significant system activity, including previous value, updated value, and reason where applicable.
 
 ## What this project demonstrates
 
@@ -139,7 +145,7 @@ The repository is organized so the business case appears before the implementati
 
 | File | Why it matters |
 |---|---|
-| `README.md` | Problem statement, HR governance context, stakeholder analysis, proposed workflow, and demo path |
+| `README.md` | Legal AI problem statement, stakeholder analysis, proposed workflow, and demo path |
 | `LEXGUARD_PORTFOLIO_REPORT.md` | Detailed business case, requirements analysis, explainability design, QA plan, limitations, and interview framing |
 | `app.py` | Working Streamlit prototype of the proposed vendor-review workflow |
 | `test_app.py` | Automated tests for scoring rules, thresholds, and explainable findings |
@@ -150,7 +156,7 @@ Recruiters can start with the problem statement, inspect the stakeholder reasoni
 
 ## Limitations and next steps
 
-This MVP uses synthetic records, local SQLite, and deterministic rules. A production implementation would add authenticated users, role-based permissions, evidence documents, encrypted managed storage, configurable policies, policy versioning, notifications, reassessments, immutable audit logging, and independent validation of the scoring model.
+This MVP uses synthetic records, local SQLite, and deterministic rules. The monitoring page simulates vendor changes, and evidence is recorded as metadata rather than uploaded or independently verified documents. A production implementation would add authenticated users, role-based permissions, secure evidence storage, encrypted managed storage, configurable policies, policy versioning, notifications, live monitoring integrations, immutable audit logging, and independent validation of the scoring model.
 
 ## Run locally
 
