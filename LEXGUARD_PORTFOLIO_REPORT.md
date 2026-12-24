@@ -2,13 +2,13 @@
 
 ## Project thesis
 
-LexGuard AI is a problem-analysis and workflow-design project focused on AI vendor governance. I examined how organizations can evaluate vendors that may process confidential or personal data without creating an inconsistent, email-driven review process.
+LexGuard AI is a problem-analysis and workflow-design project focused on legal-AI vendor governance. I examined how law firms and corporate legal departments can evaluate vendors that may process confidential client information, privileged material, work product, or personal data without creating an inconsistent, email-driven review process.
 
 The Streamlit application is a prototype used to test and communicate one possible solution. The main portfolio value is the reasoning behind the workflow: identifying the organizational problem, analyzing stakeholders, translating concerns into requirements, and preserving human accountability.
 
 ## The organizational problem
 
-Organizations increasingly adopt AI vendors for contract analysis, research, customer support, productivity, and other business functions. Those vendors may process confidential client information, personal data, customer records, or work product.
+Law firms and corporate legal departments increasingly adopt AI vendors for contract analysis, legal research, document summarization, knowledge management, productivity, and other legal-work functions. Those vendors may process confidential client information, privileged material, personal data, customer records, or work product.
 
 The business may want the vendor's productivity benefits, but approval requires input from several groups. Legal may need contract protections. Privacy may need to understand data roles and transfers. Cybersecurity may need assurance evidence. Procurement may need ownership and commercial details. The business owner may need a timely answer.
 
@@ -21,7 +21,7 @@ When the process depends on scattered spreadsheets, emails, questionnaires, and 
 
 The central design question was:
 
-> How could an organization create a consistent, explainable, and auditable first-pass AI vendor review workflow while keeping the final decision with authorized human reviewers?
+> How can law firms maintain visibility, accountability, and contractual control over third-party AI systems throughout the vendor lifecycle while keeping the final decision with authorized human reviewers?
 
 ## Stakeholder analysis
 
@@ -44,6 +44,12 @@ This analysis led to the following system requirements:
 - Decision notes and conditions.
 - Audit history.
 - Portfolio-level visibility.
+- Evidence register with verification status and reviewer notes.
+- Mandatory remediation items with owners, priorities, due dates, and lifecycle status.
+- Approval controls that block final approval when mandatory remediation or required evidence remains unresolved.
+- Simulated vendor-change monitoring and reassessment flags.
+- Historical audit values and reasons for material updates.
+- An in-app methodology page explaining scoring, residual risk, evidence confidence, and limitations.
 
 ## Proposed governance workflow
 
@@ -86,15 +92,18 @@ This scenario produces a **Critical** assessment with a score of **100/100**. Th
 
 ## What the prototype demonstrates
 
-The deployed Streamlit application provides evidence of the proposed workflow:
+The upgraded Streamlit application provides evidence of the proposed workflow:
 
-- **Overview:** Portfolio metrics and assessment records.
+- **Overview:** Portfolio metrics, executive attention items, and assessment records.
 - **New Vendor Assessment:** Structured vendor intake questionnaire.
 - **Vendor Directory:** Vendor profile and ownership information.
 - **Risk Assessments:** Scores, classifications, and explainable findings.
-- **Review Queue:** Human reviewer decisions and conditions.
-- **Contract Action Items:** Recommended protections that require follow-up.
-- **Audit History:** System and reviewer activity.
+- **Evidence & Documentation:** Evidence records, verification status, expiration, reviewer, and notes.
+- **Contract Remediation:** Assigned owners, priorities, due dates, mandatory-before-approval flags, and status updates.
+- **Review Queue:** Human reviewer decisions, conditions, and approval blocking.
+- **Vendor Monitoring:** Simulated material changes that mark the latest assessment for reassessment.
+- **Audit History:** System and reviewer activity with previous value, updated value, and reason fields.
+- **Assessment Methodology:** Plain-language explanation of the model and its limitations.
 
 The human-review decisions are:
 
@@ -158,18 +167,22 @@ One vendor can have multiple assessments. Each assessment can have multiple find
 
 ## Dashboard QA and validation
 
-The project includes tests for:
+The project includes automated tests for:
 
 - Low-risk scoring.
 - Critical 100-point scoring.
 - Risk thresholds.
 - Expected findings.
 - Python compilation.
-- Empty-state rendering checks after deployment.
-- Navigation across the dashboard views.
-- Human-review persistence and audit history.
+- Evidence record creation and verification status.
+- Remediation status updates and historical audit values.
+- Approval blocked by unresolved mandatory remediation.
+- Approval blocked by unresolved evidence.
+- Approval succeeding after required controls are resolved.
+- Simulated vendor change setting reassessment required.
+- Historical audit event creation.
 
-The application was validated with the automated test suite and deployed through GitHub and Streamlit Community Cloud.
+The enterprise-governance branch was validated with the automated test suite and Python compilation. It has not been promoted to the deployed `main` branch in this development step.
 
 ## Deployment bug as part of the analysis
 
@@ -179,9 +192,9 @@ The deployed app originally showed Streamlit `DeltaGenerator` documentation bene
 st.dataframe(portfolio) if total else st.info("No vendors assessed yet")
 ```
 
-Streamlit interpreted the expression result as page content. The fix replaced each expression with an explicit `if/else` branch. The affected areas were the Overview, Review Queue, Contract Action Items, and Audit History views.
+Streamlit interpreted the expression result as page content. The fix replaced each expression with an explicit `if/else` branch. The affected areas were the Overview, Review Queue, Contract Remediation, and Audit History views.
 
-This debugging step is part of the portfolio story because it shows the complete process: identify the user-facing failure, trace it to the implementation pattern, correct it, test it, and verify the live deployment.
+This debugging step is part of the portfolio story because it shows the complete process: identify the user-facing failure, trace it to the implementation pattern, correct it, test it, and verify the deployed version.
 
 ## Sample data strategy
 
@@ -197,36 +210,36 @@ The seed function checks whether records already exist before inserting anything
 
 ## Limitations and next steps
 
-This MVP uses synthetic records, local SQLite, and deterministic rules. It is not a production enterprise platform, legal advice, security certification, or automated approval system.
+This MVP uses synthetic records, local SQLite, and deterministic rules. It is not a production enterprise platform, legal advice, security certification, or automated approval system. The monitoring page simulates change intake rather than connecting to live vendor feeds. Evidence is recorded as metadata; the prototype does not upload or independently verify documents.
 
 A production implementation would add:
 
 - Authenticated users and role-based permissions.
-- Evidence-document tracking.
+- Secure document storage and independent evidence verification.
 - Configurable policy rules and policy versioning.
 - Encrypted managed storage.
 - Immutable audit logging.
-- Notifications and reassessments.
-- Vendor monitoring and integrations.
+- Notifications and workflow integrations.
+- Live vendor monitoring and integrations.
 - Independent validation of the scoring model.
 - A threat model and security review.
 
 ## Portfolio positioning
 
-**LexGuard AI — AI Vendor Governance Problem Analysis and Workflow Prototype**  
-*Python, Streamlit, SQLite, systems analysis, AI governance*
+**LexGuard AI — Legal-AI Vendor Governance Problem Analysis and Workflow Prototype**
+*Python, Streamlit, SQLite, systems analysis, legal technology, AI governance*
 
 The strongest portfolio claims are:
 
-- Identified a governance bottleneck created when organizations evaluate AI vendors that may process confidential client and personal data.
+- Identified a governance bottleneck created when law firms and corporate legal departments evaluate AI vendors that may process confidential client, privileged, work-product, and personal data.
 - Analyzed the needs of Legal, Privacy, Cybersecurity, Procurement, Compliance, IT, Management, and business owners.
-- Translated those needs into a structured intake, explainable risk analysis, contract-action workflow, human review queue, and audit trail.
+- Translated those needs into a structured intake, explainable risk analysis, evidence register, contractual remediation workflow, approval gate, lifecycle monitoring simulation, and audit trail.
 - Built a relational SQLite prototype to test and communicate the proposed process.
 - Diagnosed and corrected a Streamlit rendering defect that displayed internal `DeltaGenerator` objects instead of clean empty-state messages.
-- Validated the workflow with automated tests and deployed the public prototype through GitHub and Streamlit Community Cloud.
+- Validated the upgrade with automated tests and Python compilation; the upgrade remains on a separate development branch pending promotion.
 
 ## Interview explanation
 
-> I did not start with the idea of building an app. I started with the problem of how organizations evaluate AI vendors that may process confidential or personal data. I mapped the stakeholders, identified the questions Legal, Privacy, Cybersecurity, Procurement, and the business would need answered, and designed a workflow connecting vendor intake to risk findings, contract actions, human review, and audit history. I then built a prototype to make that proposed process testable and easy to communicate.
+> I did not start with the idea of building an app. I started with the problem of how a law firm or corporate legal department maintains visibility and contractual control over AI vendors that may process confidential or privileged information. I mapped the stakeholders, identified the questions Legal, Privacy, Cybersecurity, Procurement, and the business would need answered, and designed a workflow connecting intake to risk findings, evidence verification, contractual remediation, approval controls, reassessment, and audit history. I then built a prototype to make that proposed process testable and easy to communicate.
 
 The project demonstrates business analysis, systems analysis, legal awareness, technical development, and executive communication in one artifact.
