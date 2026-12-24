@@ -23,6 +23,22 @@ The Streamlit application is a prototype of one possible solution. It is evidenc
 
 > This is a fictional demonstration prototype. Do not enter client, employer, or confidential information. The scoring weights are proposed examples, not legal or industry standards.
 
+## For employers and legal-technology reviewers
+
+This project is intended to show more than the ability to build a Streamlit application. It demonstrates how I identify an organizational problem at the intersection of legal work, technology, business operations, privacy, cybersecurity, and AI governance, then translate that problem into a testable workflow.
+
+The central portfolio evidence is my reasoning:
+
+- I identified the governance gap created when legal teams adopt third-party AI vendors without a consistent review process.
+- I mapped the questions and responsibilities of Legal, Privacy, Cybersecurity, Procurement, IT, Management, and business owners.
+- I converted those needs into structured intake, explainable risk findings, evidence verification, contractual remediation, human approval, reassessment, and audit history.
+- I preserved human accountability rather than presenting an automated score as a legal or compliance decision.
+- I documented what is implemented, what remains simulated, and what would be required for a production system.
+
+**Suggested review path:** Start with the problem statement, review the stakeholder analysis and demonstration scenario, open the [interactive Streamlit prototype](https://lexguard-ai.streamlit.app/), and then inspect the implementation and tests in this repository.
+
+**Portfolio positioning:** Legal technology · AI governance · business analysis · systems analysis · privacy and cybersecurity issue spotting · explainable decision support · human-in-the-loop controls.
+
 ## Why legal AI is the focal use case
 
 Legal AI makes the governance gap concrete because vendors may receive confidential client information, privileged material, work product, and matter-related data. A law firm must understand data use, training restrictions, subprocessors, residency, security assurance, confidentiality, deletion, and contractual accountability before approving the tool.
