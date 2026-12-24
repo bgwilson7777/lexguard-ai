@@ -88,6 +88,7 @@ The working Streamlit prototype demonstrates the proposed workflow through:
 - Contract remediation records with owners, priorities, due dates, lifecycle status, and mandatory-before-approval controls.
 - Approval blocking when mandatory remediation or unresolved evidence remains.
 - Simulated vendor monitoring that flags an assessment for reassessment after a material change.
+- Analyst-facing Overview charts for risk-tier distribution, assessment status, evidence verification, and open remediation by department.
 - Vendor Directory, Risk Assessments, Evidence & Documentation, Contract Remediation, Review Queue, Vendor Monitoring, Audit History, and Assessment Methodology views.
 - Automated tests and GitHub Actions CI.
 

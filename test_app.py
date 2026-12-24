@@ -115,3 +115,25 @@ def test_simulated_vendor_change_requires_reassessment_and_is_audited(isolated_d
         event = conn.execute("SELECT event, updated_value FROM audit_log WHERE assessment_id=? ORDER BY id DESC LIMIT 1", (assessment_id,)).fetchone()
     assert event["event"] == "Vendor change flagged for reassessment"
     assert event["updated_value"] == "New subprocessor"
+
+
+def test_dashboard_insights_aggregate_governance_records(isolated_db):
+    critical_id, _ = app.save_assessment(base(
+        confidential_client_data=True,
+        personal_information=True,
+        ai_training=True,
+        subprocessors=True,
+        data_residency="Unknown",
+        soc2="No",
+        dpa="No",
+        deletion_rights="Unknown",
+    ))
+    app.save_assessment(base())
+    app.add_evidence(critical_id, "SOC 2 assurance", "Fictional submission", "Pending verification", "Security reviewer", "Awaiting review", "")
+    insights = app.get_dashboard_insights()
+    risk_counts = dict(zip(insights["risk"]["label"], insights["risk"]["count"]))
+    evidence_counts = dict(zip(insights["evidence"]["label"], insights["evidence"]["count"]))
+    assert risk_counts["Critical"] == 1
+    assert risk_counts["Low"] == 1
+    assert evidence_counts["Pending verification"] == 1
+    assert list(insights["remediation"].columns) == ["label", "count"]

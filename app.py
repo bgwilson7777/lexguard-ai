@@ -174,6 +174,26 @@ def get_portfolio() -> pd.DataFrame:
         return pd.read_sql_query("""SELECT a.id AS assessment_id, v.id AS vendor_id, v.name, v.requesting_department, v.business_owner, v.intended_use, v.annual_value, a.status, a.score, a.classification, a.inherent_score, a.residual_score, a.evidence_confidence, a.next_reassessment, a.assessed_at FROM assessments a JOIN vendors v ON v.id = a.vendor_id ORDER BY a.id DESC""", conn)
 
 
+def get_dashboard_insights() -> dict[str, pd.DataFrame]:
+    with connect() as conn:
+        risk = pd.read_sql_query("SELECT classification AS label, COUNT(*) AS count FROM assessments GROUP BY classification", conn)
+        status = pd.read_sql_query("SELECT status AS label, COUNT(*) AS count FROM assessments GROUP BY status", conn)
+        evidence = pd.read_sql_query("SELECT verification_status AS label, COUNT(*) AS count FROM evidence GROUP BY verification_status", conn)
+        remediation = pd.read_sql_query("SELECT responsible_department AS label, COUNT(*) AS count FROM remediation WHERE status != 'Resolved' GROUP BY responsible_department", conn)
+    risk_order = ["Low", "Moderate", "High", "Critical"]
+    status_order = ["Awaiting Human Review", "Approved", "Conditionally approved", "Request additional information", "Escalated", "Rejected", "Reassessment required"]
+    evidence_order = EVIDENCE_STATUSES
+    def ordered(frame: pd.DataFrame, labels: list[str]) -> pd.DataFrame:
+        counts = frame.set_index("label")["count"] if not frame.empty else pd.Series(dtype="int64")
+        return pd.DataFrame({"label": labels, "count": [int(counts.get(label, 0)) for label in labels]})
+    return {
+        "risk": ordered(risk, risk_order),
+        "status": ordered(status, status_order),
+        "evidence": ordered(evidence, evidence_order),
+        "remediation": remediation.sort_values("count", ascending=False) if not remediation.empty else pd.DataFrame(columns=["label", "count"]),
+    }
+
+
 def get_assessment(assessment_id: int) -> sqlite3.Row | None:
     with connect() as conn:
         return conn.execute("SELECT a.*, v.id AS vendor_id, v.name, v.requesting_department, v.business_owner, v.intended_use, v.annual_value FROM assessments a JOIN vendors v ON v.id=a.vendor_id WHERE a.id=?", (assessment_id,)).fetchone()
@@ -288,6 +308,30 @@ if page == "Overview":
             st.warning(item)
     else:
         st.success("No current attention items in the fictional portfolio.")
+    st.markdown("### Portfolio analysis")
+    st.caption("Charts reflect the current fictional records. The prototype does not claim historical trends when dated snapshots are unavailable.")
+    insights = get_dashboard_insights()
+    chart_cols = st.columns(2)
+    with chart_cols[0]:
+        st.markdown("#### Risk-tier distribution")
+        risk_chart = insights["risk"].set_index("label").rename(columns={"count": "Vendors"})
+        st.bar_chart(risk_chart, color="#2f776a", height=260)
+    with chart_cols[1]:
+        st.markdown("#### Assessment status")
+        status_chart = insights["status"].set_index("label").rename(columns={"count": "Assessments"})
+        st.bar_chart(status_chart, color="#d49a4a", height=260)
+    chart_cols = st.columns(2)
+    with chart_cols[0]:
+        st.markdown("#### Evidence verification")
+        evidence_chart = insights["evidence"].set_index("label").rename(columns={"count": "Evidence records"})
+        st.bar_chart(evidence_chart, color="#5c8d7d", height=280)
+    with chart_cols[1]:
+        st.markdown("#### Open remediation by department")
+        remediation_chart = insights["remediation"].set_index("label").rename(columns={"count": "Open actions"})
+        if remediation_chart.empty:
+            st.info("No open remediation records yet.")
+        else:
+            st.bar_chart(remediation_chart, color="#a64b35", height=280)
     st.markdown("### Portfolio records")
     if total:
         display = portfolio.rename(columns={"assessment_id": "Assessment", "name": "Vendor", "requesting_department": "Department", "status": "Status", "classification": "Risk tier", "evidence_confidence": "Evidence confidence", "next_reassessment": "Next reassessment"})
